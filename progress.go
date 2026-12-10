@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/charmbracelet/bubbles/progress"
 	"github.com/gin-gonic/gin"
 )
 
@@ -163,10 +164,18 @@ func progressBar(done, total int64) string {
 	if ratio > 1 {
 		ratio = 1
 	}
-	filled := int(ratio * progressBarWidth)
-	bar := strings.Repeat("█", filled) + strings.Repeat("░", progressBarWidth-filled)
-	return fmt.Sprintf("[%s] %3d%%  %s / %s", bar, int(ratio*100), humanSize(done), humanSize(total))
+	return fmt.Sprintf("%s %3d%%  %s / %s", barModel.ViewAs(ratio), int(ratio*100), humanSize(done), humanSize(total))
 }
+
+// barModel to kolorowy pasek z gradientem (charmbracelet/bubbles). Używamy
+// tylko jego renderowania (ViewAs), bez pętli tea.Program, dzięki czemu logi
+// nadal wypisują się nad paskami tak jak wcześniej.
+var barModel = progress.New(
+	progress.WithGradient("#5A56E0", "#EE6FF8"),
+	progress.WithWidth(progressBarWidth),
+	progress.WithoutPercentage(),
+	progress.WithFillCharacters('█', '░'),
+)
 
 // shortenName skraca nazwę do max znaków, dodając wielokropek.
 func shortenName(name string, max int) string {
