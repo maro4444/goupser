@@ -785,14 +785,14 @@ func main() {
 	}
 
 	if err := validatePort(*port); err != nil {
-		fmt.Fprintf(os.Stderr, "Błąd: %v\n\n", err)
+		fmt.Fprintf(os.Stderr, "%s %v\n\n", errPrefix(), err)
 		fmt.Fprintf(os.Stderr, "Wpisz '%s --help', aby zobaczyć dostępne opcje.\n", filepath.Base(os.Args[0]))
 		os.Exit(2)
 	}
 	mode, ok := normalizeMode(*tryb)
 	if !ok {
-		fmt.Fprintf(os.Stderr, "Błąd: nieznany tryb pracy %q. Dozwolone wartości: %s (%s), %s (%s), %s (%s).\n\n",
-			*tryb, modeUpload, modeUploadEN, modeServe, modeServeEN, modeBoth, modeBothEN)
+		fmt.Fprintf(os.Stderr, "%s nieznany tryb pracy %q. Dozwolone wartości: %s (%s), %s (%s), %s (%s).\n\n",
+			errPrefix(), *tryb, modeUpload, modeUploadEN, modeServe, modeServeEN, modeBoth, modeBothEN)
 		fmt.Fprintf(os.Stderr, "Wpisz '%s --help', aby zobaczyć dostępne opcje.\n", filepath.Base(os.Args[0]))
 		os.Exit(2)
 	}
@@ -802,7 +802,7 @@ func main() {
 	if *linkURL != "" {
 		normalized, err := normalizeLinkURL(*linkURL)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "Błąd: %v\n\n", err)
+			fmt.Fprintf(os.Stderr, "%s %v\n\n", errPrefix(), err)
 			fmt.Fprintf(os.Stderr, "Wpisz '%s --help', aby zobaczyć dostępne opcje.\n", filepath.Base(os.Args[0]))
 			os.Exit(2)
 		}
@@ -821,6 +821,10 @@ func main() {
 	board := newProgressBoard(os.Stdout)
 	gin.DefaultWriter = board
 	gin.DefaultErrorWriter = board
+	// Gin koloruje logi tylko przy zapisie wprost do terminala, a my piszemy przez board.
+	if colorOut {
+		gin.ForceConsoleColor()
+	}
 
 	// r zastępuje router/silnik Gin
 	r := gin.Default()
@@ -862,30 +866,31 @@ func main() {
 		workDir = "."
 	}
 
-	fmt.Println(`  __ _  ___  _   _ _ __  ___  ___ _ __
+	fmt.Println(cBanner(`  __ _  ___  _   _ _ __  ___  ___ _ __
  / _` + "`" + ` |/ _ \| | | | '_ \/ __|/ _ \ '__|
 | (_| | (_) | |_| | |_) \__ \  __/ |
  \__, |\___/ \__,_| .__/|___/\___|_|
- |___/            |_|`)
-	fmt.Printf("goupser %s\n", versionString())
-	fmt.Printf("Serwer gotowy. Port: %d (tryb: %s)\n", *port, mode)
+ |___/            |_|`))
+	fmt.Printf("goupser %s\n", cDim(versionString()))
+	fmt.Printf("%s Port: %s (tryb: %s)\n", cGreen("Serwer gotowy."), cBold(fmt.Sprint(*port)), cBold(mode))
 	if mode == modeLink {
-		fmt.Printf("Link: %s\n", linkTarget)
+		fmt.Printf("Link: %s\n", cCyan(linkTarget))
 	} else {
-		fmt.Printf("Katalog plików: %s\n", workDir)
+		fmt.Printf("Katalog plików: %s\n", cBold(workDir))
 	}
 
 	printAddr := func(label, host string) {
 		switch mode {
 		case modeLink:
-			fmt.Printf("%s http://%s:%d/ (strona z linkiem)\n", label, host, *port)
+			fmt.Printf("%s %s %s\n", label, cCyan(fmt.Sprintf("http://%s:%d/", host, *port)), cDim("(strona z linkiem)"))
 		case modeUpload:
-			fmt.Printf("%s http://%s:%d/ (formularz wysyłania plików)\n", label, host, *port)
+			fmt.Printf("%s %s %s\n", label, cCyan(fmt.Sprintf("http://%s:%d/", host, *port)), cDim("(formularz wysyłania plików)"))
 		case modeServe:
-			fmt.Printf("%s http://%s:%d/ (lista plików do pobrania)\n", label, host, *port)
+			fmt.Printf("%s %s %s\n", label, cCyan(fmt.Sprintf("http://%s:%d/", host, *port)), cDim("(lista plików do pobrania)"))
 		case modeBoth:
-			fmt.Printf("%s http://%s:%d/ (lista plików), http://%s:%d%s (wysyłanie plików)\n",
-				label, host, *port, host, *port, uploadFormPath)
+			fmt.Printf("%s %s %s, %s %s\n", label,
+				cCyan(fmt.Sprintf("http://%s:%d/", host, *port)), cDim("(lista plików)"),
+				cCyan(fmt.Sprintf("http://%s:%d%s", host, *port, uploadFormPath)), cDim("(wysyłanie plików)"))
 		}
 	}
 
@@ -917,29 +922,29 @@ func main() {
 	if hasRoute && !*noSTUN {
 		if ip, err := publicAddrSTUN(); err == nil && ip != primary {
 			printAddr("Adres zewnętrzny:       ", ip)
-			fmt.Printf("  (działa z internetu tylko po przekierowaniu portu %d na routerze)\n", *port)
+			fmt.Println(cDim(fmt.Sprintf("  (działa z internetu tylko po przekierowaniu portu %d na routerze)", *port)))
 		}
 	}
 
 	if *hideList {
 		switch mode {
 		case modeUpload:
-			fmt.Println("Tryb podglądu listy plików: WYŁĄCZONY (Blind Drop)")
+			fmt.Printf("Tryb podglądu listy plików: %s (Blind Drop)\n", cYellow("WYŁĄCZONY"))
 		case modeLink:
-			fmt.Println("Uwaga: flaga -brak-listy jest ignorowana w trybie -link.")
+			fmt.Println(warnPrefix(), "flaga -brak-listy jest ignorowana w trybie -link.")
 		default:
-			fmt.Println("Uwaga: flaga -brak-listy jest ignorowana w tym trybie (lista plików jest częścią serwowania).")
+			fmt.Println(warnPrefix(), "flaga -brak-listy jest ignorowana w tym trybie (lista plików jest częścią serwowania).")
 		}
 	} else if mode == modeUpload {
-		fmt.Println("Tryb podglądu listy plików: WŁĄCZONY (Domyślny)")
+		fmt.Printf("Tryb podglądu listy plików: %s (Domyślny)\n", cGreen("WŁĄCZONY"))
 	}
 
 	if *port < 1024 {
-		fmt.Println("Uwaga: porty poniżej 1024 mogą wymagać uprawnień administratora.")
+		fmt.Println(warnPrefix(), "porty poniżej 1024 mogą wymagać uprawnień administratora.")
 	}
 
 	if err := r.Run(fmt.Sprintf("0.0.0.0:%d", *port)); err != nil {
-		fmt.Fprintf(os.Stderr, "Nie udało się uruchomić serwera na porcie %d: %v\n", *port, err)
+		fmt.Fprintln(os.Stderr, cErr(fmt.Sprintf("Nie udało się uruchomić serwera na porcie %d: %v", *port, err)))
 		os.Exit(1)
 	}
 }

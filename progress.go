@@ -97,7 +97,7 @@ func (b *progressBoard) drawTo(sb *strings.Builder) {
 	now := time.Now()
 	// Wyłączamy zawijanie linii, żeby zbyt długa linia nie zepsuła liczenia wierszy.
 	sb.WriteString("\x1b[?7l")
-	fmt.Fprintf(sb, "Trwające pobierania (%d):\n", len(b.active))
+	sb.WriteString(cBold(fmt.Sprintf("Trwające pobierania (%d):", len(b.active))) + "\n")
 	for _, t := range b.active {
 		sb.WriteString(t.line(now))
 		sb.WriteString("\n")
@@ -115,7 +115,7 @@ func (b *progressBoard) start(client, name string) *transfer {
 	b.active = append(b.active, t)
 	b.mu.Unlock()
 
-	b.logf("Rozpoczęto pobieranie: %s -> %s", name, client)
+	b.logf("%s %s -> %s", cCyan("Rozpoczęto pobieranie:"), cBold(name), client)
 	return t
 }
 
@@ -134,11 +134,11 @@ func (b *progressBoard) finish(t *transfer, status int) {
 	elapsed := time.Since(t.start).Round(100 * time.Millisecond)
 	switch {
 	case total < 0:
-		b.logf("Zakończono żądanie: %s -> %s (status %d, przesłano %s)", t.name, t.client, status, humanSize(done))
+		b.logf("Zakończono żądanie: %s -> %s %s", t.name, t.client, cDim(fmt.Sprintf("(status %d, przesłano %s)", status, humanSize(done))))
 	case done >= total:
-		b.logf("Zakończono pobieranie: %s -> %s (%s w %s)", t.name, t.client, humanSize(done), elapsed)
+		b.logf("%s %s -> %s %s", cGreen("Zakończono pobieranie:"), cBold(t.name), t.client, cDim(fmt.Sprintf("(%s w %s)", humanSize(done), elapsed)))
 	default:
-		b.logf("Przerwano pobieranie: %s -> %s (%s z %s)", t.name, t.client, humanSize(done), humanSize(total))
+		b.logf("%s %s -> %s %s", cYellow("Przerwano pobieranie:"), cBold(t.name), t.client, cDim(fmt.Sprintf("(%s z %s)", humanSize(done), humanSize(total))))
 	}
 }
 

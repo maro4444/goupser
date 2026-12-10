@@ -83,7 +83,7 @@ func checkForUpdate() {
 		return
 	}
 
-	fmt.Printf("Dostępna jest nowa wersja %s (obecna: %s).\n", rel.TagName, versionString())
+	fmt.Printf("Dostępna jest nowa wersja %s (obecna: %s).\n", cGreen(rel.TagName), cDim(versionString()))
 	if !isInteractive() {
 		fmt.Println("Aby zaktualizować, uruchom program w terminalu.")
 		return
@@ -94,13 +94,13 @@ func checkForUpdate() {
 
 	exe, err := applyUpdate(rel)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Aktualizacja nie powiodła się: %v\nUruchamiam obecną wersję.\n", err)
+		fmt.Fprintf(os.Stderr, "%s\nUruchamiam obecną wersję.\n", cErr(fmt.Sprintf("Aktualizacja nie powiodła się: %v", err)))
 		return
 	}
 
-	fmt.Printf("Zaktualizowano do wersji %s. Uruchamiam ponownie...\n\n", rel.TagName)
+	fmt.Printf("%s Uruchamiam ponownie...\n\n", cGreen("Zaktualizowano do wersji "+rel.TagName+"."))
 	if err := restartSelf(exe); err != nil {
-		fmt.Fprintf(os.Stderr, "Nie udało się uruchomić nowej wersji: %v\nUruchom program ponownie ręcznie.\n", err)
+		fmt.Fprintf(os.Stderr, "%s\nUruchom program ponownie ręcznie.\n", cErr(fmt.Sprintf("Nie udało się uruchomić nowej wersji: %v", err)))
 		os.Exit(1)
 	}
 }
@@ -359,5 +359,5 @@ func (p *downloadProgress) finish() {
 		fmt.Println()
 	}
 	elapsed := time.Since(p.start).Round(100 * time.Millisecond)
-	fmt.Printf("Pobrano %s w %s.\n", humanSize(p.done), elapsed)
+	fmt.Println(cGreen(fmt.Sprintf("Pobrano %s w %s.", humanSize(p.done), elapsed)))
 }
